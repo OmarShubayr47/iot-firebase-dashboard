@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f0f1a;
+      color: white;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #00d4ff;
+      margin-bottom: 30px;
+      font-size: 28px;
+      letter-spacing: 2px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: #1a1a2e;
+      border-radius: 16px;
+      padding: 24px;
+      border: 1px solid #2a2a4a;
+    }
+
+    .card h2 {
+      font-size: 14px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    .value {
+      font-size: 42px;
+      font-weight: bold;
+      color: #00d4ff;
+    }
+
+    .unit {
+      font-size: 16px;
+      color: #888;
+      margin-left: 4px;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: bold;
+      margin-top: 8px;
+    }
+
+    .badge-open  { background: #1a4a1a; color: #00ff88; }
+    .badge-close { background: #4a1a1a; color: #ff4444; }
+
+    /* Controls */
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 16px;
+    }
+
+    .control-label {
+      font-size: 15px;
+      color: #ccc;
+    }
+
+    /* Toggle switch */
+    .toggle {
+      position: relative;
+      width: 56px;
+      height: 28px;
+    }
+
+    .toggle input { display: none; }
+
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #333;
+      border-radius: 28px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      background: white;
+      border-radius: 50%;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.3s;
+    }
+
+    .toggle input:checked + .toggle-slider { background: #00d4ff; }
+    .toggle input:checked + .toggle-slider::before {
+      transform: translateX(28px);
+    }
+
+    /* Slider */
+    input[type=range] {
+      width: 100%;
+      margin-top: 12px;
+      accent-color: #00d4ff;
+      height: 6px;
+    }
+
+    .slider-value {
+      text-align: right;
+      font-size: 13px;
+      color: #888;
+      margin-top: 4px;
+    }
+
+    /* Gate button */
+    .gate-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 12px;
+      transition: opacity 0.2s;
+    }
+
+    .btn-open  { background: #00d4ff; color: #000; }
+    .btn-close { background: #ff4444; color: #fff; }
+    .btn-auto  { background: #2a2a4a; color: #fff; border: 1px solid #444; }
+
+    .gate-btn:hover { opacity: 0.85; }
+
+    .connection-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ff4444;
+      display: inline-block;
+      margin-right: 8px;
+    }
+
+    .connection-dot.connected { background: #00ff88; }
+
+    #connection-status {
+      text-align: center;
+      margin-bottom: 20px;
+      font-size: 14px;
+      color: #888;
+    }
+  </style>
+</head>
+<body>
+
+<h1>IoT Dashboard</h1>
+
+<div id="connection-status">
+  <span class="connection-dot" id="dot"></span>
+  <span id="conn-text">Connecting to Firebase...</span>
+</div>
+
+<div class="grid">
+
+  <!-- Temperature -->
+  <div class="card">
+    <h2>Temperature</h2>
+    <div>
+      <span class="value" id="temp">--</span>
+      <span class="unit">°C</span>
+    </div>
+  </div>
+
+  <!-- Humidity -->
+  <div class="card">
+    <h2>Humidity</h2>
+    <div>
+      <span class="value" id="hum">--</span>
+      <span class="unit">%</span>
+    </div>
+  </div>
+
+  <!-- Distance -->
+  <div class="card">
+    <h2>Distance</h2>
+    <div>
+      <span class="value" id="dist">--</span>
+      <span class="unit">cm</span>
+    </div>
+    <div id="gate-status" class="status-badge badge-close">Gate Closed</div>
+  </div>
+
+  <!-- LED 1 Control -->
+  <div class="card">
+    <h2>LED 1 — On/Off</h2>
+    <div class="control-row">
+      <span class="control-label">Power</span>
+      <label class="toggle">
+        <input type="checkbox" id="led1-toggle" onchange="setLed1(this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- LED 2 Control -->
+  <div class="card">
+    <h2>LED 2 — Brightness</h2>
+    <input type="range" min="0" max="255" value="0"
+           id="led2-slider" oninput="setLed2(this.value)">
+    <div class="slider-value">
+      Brightness: <span id="led2-val">0</span> / 255
+    </div>
+  </div>
+
+  <!-- Gate Control -->
+  <div class="card">
+    <h2>Gate Control</h2>
+    <div class="control-row">
+      <span class="control-label">Auto Mode (Ultrasonic)</span>
+      <label class="toggle">
+        <input type="checkbox" id="auto-toggle" checked onchange="setAutoMode(this.checked)">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <button class="gate-btn btn-open"  onclick="setServo(90)">Open Gate</button>
+    <button class="gate-btn btn-close" onclick="setServo(0)">Close Gate</button>
+  </div>
+
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, onValue, set }
+    from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  // ── Your Firebase config ────────────────────────────────
+  const firebaseConfig = {
+    apiKey:      "AIzaSyBbUPhBLfj0CdSY29uSDAws7PsXJDiyJXU",
+    authDomain:  "g4-iot-dashboard.firebaseapp.com",
+    databaseURL: "https://g4-iot-dashboard-default-rtdb.firebaseio.com/",
+    projectId:   "g4-iot-dashboard",
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getDatabase(app);
+
+  // ── Connection indicator ────────────────────────────────
+  const connRef = ref(db, ".info/connected");
+  onValue(connRef, (snap) => {
+    const connected = snap.val();
+    document.getElementById("dot").className =
+      "connection-dot" + (connected ? " connected" : "");
+    document.getElementById("conn-text").textContent =
+      connected ? "Connected to Firebase" : "Disconnected";
+  });
+
+  // ── Listen to sensor data ───────────────────────────────
+  onValue(ref(db, "/sensors"), (snap) => {
+    const data = snap.val();
+    if (!data) return;
+
+    document.getElementById("temp").textContent =
+      data.temperature?.toFixed(1) ?? "--";
+    document.getElementById("hum").textContent =
+      data.humidity?.toFixed(1) ?? "--";
+    document.getElementById("dist").textContent =
+      data.distance?.toFixed(0) ?? "--";
+
+    const gateOpen = (data.servoAngle ?? 0) > 45;
+    const badge = document.getElementById("gate-status");
+    badge.textContent = gateOpen ? "Gate Open" : "Gate Closed";
+    badge.className = "status-badge " + (gateOpen ? "badge-open" : "badge-close");
+  });
+
+  // ── Listen to control state (keep UI in sync) ──────────
+  onValue(ref(db, "/controls"), (snap) => {
+    const c = snap.val();
+    if (!c) return;
+    document.getElementById("led1-toggle").checked = c.led1 ?? false;
+    document.getElementById("led2-slider").value   = c.led2 ?? 0;
+    document.getElementById("led2-val").textContent = c.led2 ?? 0;
+    document.getElementById("auto-toggle").checked = c.autoGate ?? true;
+  });
+
+  // ── Control functions ───────────────────────────────────
+  window.setLed1 = (val) => set(ref(db, "/controls/led1"), val);
+
+  window.setLed2 = (val) => {
+    document.getElementById("led2-val").textContent = val;
+    set(ref(db, "/controls/led2"), parseInt(val));
+  };
+
+  window.setServo = (angle) => {
+    set(ref(db, "/controls/autoGate"), false);
+    document.getElementById("auto-toggle").checked = false;
+    set(ref(db, "/controls/servo"), angle);
+  };
+
+  window.setAutoMode = (val) => {
+    set(ref(db, "/controls/autoGate"), val);
+  };
+</script>
+
+</body>
+</html>
